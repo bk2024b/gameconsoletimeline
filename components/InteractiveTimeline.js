@@ -1,0 +1,201 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { Link } from '@/i18n/navigation';
+import BrandBadge from './BrandBadge';
+
+const RES_OPTIONS = ['4K', '1440p', '1080p', '480p'];
+const RES_RANK = { '8K': 6, '4K (docké)': 5, '4K': 5, '1440p': 4, '1080p': 3, '960x544': 2, '480p': 2, '480x272': 2, '480i': 1, '240p': 0 };
+
+export default function InteractiveTimeline({ models, brands, initialRt = 'all', initialRes = 'all' }) {
+  const t = useTranslations('timeline');
+  const tc = useTranslations('common');
+  const [brandFilter, setBrandFilter] = useState('all');
+  const [rtFilter, setRtFilter] = useState(initialRt);
+  const [minRes, setMinRes] = useState(initialRes);
+  const maxPriceInData = useMemo(
+    () => Math.max(...models.filter((m) => m.price).map((m) => Number(m.price)), 0),
+    [models]
+  );
+  const [maxPrice, setMaxPrice] = useState(maxPriceInData);
+
+  const years = useMemo(() => {
+    const set = new Set(models.map((m) => new Date(m.release_date).getFullYear()));
+    return [...set].sort((a, b) => a - b);
+  }, [models]);
+
+  const filtered = useMemo(() => {
+    return models.filter((m) => {
+      if (brandFilter !== 'all' && m.brand_id !== brandFilter) return false;
+      if (rtFilter === 'yes' && !m.ray_tracing) return false;
+      if (rtFilter === 'no' && m.ray_tracing) return false;
+      if (minRes !== 'all' && (RES_RANK[m.max_resolution] ?? 0) < (RES_RANK[minRes] ?? 0)) return false;
+      if (m.price && Number(m.price) > maxPrice) return false;
+      return true;
+    });
+  }, [models, brandFilter, rtFilter, minRes, maxPrice]);
+
+  const rows = useMemo(() => {
+    const byBrand = new Map();
+    for (const m of filtered) {
+      if (!byBrand.has(m.brand_id)) byBrand.set(m.brand_id, []);
+      byBrand.get(m.brand_id).push(m);
+    }
+    return brands.filter((b) => byBrand.has(b.id)).map((b) => ({ brand: b, items: byBrand.get(b.id) }));
+  }, [filtered, brands]);
+
+  function resetFilters() {
+    setRtFilter('all');
+    setMinRes('all');
+    setMaxPrice(maxPriceInData);
+  }
+
+  const filtersActive = rtFilter !== 'all' || minRes !== 'all' || maxPrice !== maxPriceInData;
+
+  return (
+    <div className="bg-panel border border-line rounded-2xl p-5 mb-12">
+      <div className="flex items-center justify-between flex-wrap gap-3 mb-5">
+        <h2 className="text-[15px] m-0">{t('interactive')}</h2>
+        <p className="m-0 text-dim text-xs">{t('results', { count: filtered.length })}</p>
+      </div>
+
+      <div className="flex gap-1.5 flex-wrap mb-4">
+        <button
+          type="button"
+          onClick={() => setBrandFilter('all')}
+          className={`px-3 py-1.5 rounded-md text-xs font-medium border ${
+            brandFilter === 'all' ? 'bg-accent text-ink border-accent' : 'bg-panel2 text-dim border-line hover:text-white'
+          }`}
+        >
+          {t('all')}
+        </button>
+        {brands.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            onClick={() => setBrandFilter(b.id)}
+            className={`px-3 py-1.5 rounded-md text-xs font-medium border ${
+              brandFilter === b.id
+                ? 'bg-accent text-ink border-accent'
+                : 'bg-panel2 text-dim border-line hover:text-white'
+            }`}
+          >
+            {b.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="bg-panel2 border border-line rounded-xl p-4 mb-5">
+        <div className="flex items-center justify-between mb-3">
+          <p className="m-0 text-xs text-dim uppercase tracking-[0.08em]">{t('advancedFilters')}</p>
+          {filtersActive && (
+            <button type="button" onClick={resetFilters} className="text-xs text-accent hover:underline">
+              {t('reset')}
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-end">
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="text-dim">{t('rtFilter')}</span>
+            <select
+              value={rtFilter}
+              onChange={(e) => setRtFilter(e.target.value)}
+              className="bg-panel border border-line rounded-lg px-2.5 py-2 text-[13px]"
+            >
+              <option value="all">{t('rtAll')}</option>
+              <option value="yes">{t('rtWith')}</option>
+              <option value="no">{t('rtWithout')}</option>
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="text-dim">{t('minResolution')}</span>
+            <select
+              value={minRes}
+              onChange={(e) => setMinRes(e.target.value)}
+              className="bg-panel border border-line rounded-lg px-2.5 py-2 text-[13px]"
+            >
+              <option value="all">{t('allResolutions')}</option>
+              {RES_OPTIONS.map((v) => (
+                <option key={v} value={v}>
+                  {v}+
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-xs">
+            <span className="text-dim">
+              {t('maxPrice')} : <span className="font-mono text-white">{maxPrice} $</span>
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={maxPriceInData}
+              value={maxPrice}
+              onChange={(e) => setMaxPrice(Number(e.target.value))}
+              className="accent-accent"
+            />
+          </label>
+        </div>
+      </div>
+
+      {rows.length === 0 ? (
+        <p className="text-dim text-sm py-8 text-center">{t('noResults')}</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <div style={{ minWidth: Math.max(600, years.length * 90) }}>
+            <div className="grid gap-1" style={{ gridTemplateColumns: `120px repeat(${years.length}, 1fr)` }}>
+              <div />
+              {years.map((y) => (
+                <div key={y} className="text-center font-mono text-[10px] text-dim pb-2">
+                  {y}
+                </div>
+              ))}
+
+              {rows.map(({ brand, items }) => (
+                <RowCells key={brand.id} brand={brand} items={items} years={years} />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      <p className="text-dim text-[11px] mt-3">{t('clickHint')}</p>
+    </div>
+  );
+}
+
+function RowCells({ brand, items, years }) {
+  const byYear = new Map();
+  for (const m of items) {
+    const y = new Date(m.release_date).getFullYear();
+    if (!byYear.has(y)) byYear.set(y, []);
+    byYear.get(y).push(m);
+  }
+
+  return (
+    <>
+      <div className="flex items-center gap-2 py-2 border-t border-line">
+        <BrandBadge brand={brand} size={20} />
+        <span className="text-xs truncate">{brand.name}</span>
+      </div>
+      {years.map((y) => (
+        <div key={y} className="flex items-center justify-center gap-1 py-2 border-t border-line">
+          {(byYear.get(y) || []).map((m) => (
+            <Link
+              key={m.id}
+              href={`/consoles/${m.id}`}
+              title={m.name}
+              aria-label={m.name}
+              className="w-2.5 h-2.5 rounded-full shrink-0 transition-transform hover:scale-150"
+              style={{ background: brand.color }}
+            >
+              <span className="sr-only">{m.name}</span>
+            </Link>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}

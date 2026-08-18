@@ -1,0 +1,41 @@
+import './globals.css';
+import { Space_Grotesk, IBM_Plex_Sans, IBM_Plex_Mono } from 'next/font/google';
+import { SITE_URL } from '@/lib/seo';
+
+const display = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+});
+const body = IBM_Plex_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-body',
+});
+const mono = IBM_Plex_Mono({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  variable: '--font-mono',
+});
+
+export const metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: "ConsoleTimeline — l'historique complet des consoles de jeu",
+  description: "L'historique complet des consoles de jeu, marque par marque.",
+  alternates: { canonical: '/' },
+  openGraph: {
+    title: 'ConsoleTimeline',
+    description: "L'historique complet des consoles de jeu, marque par marque.",
+    images: ['/og-image.png'],
+  },
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="fr" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+      <body className="bg-ink text-white font-body antialiased">
+        {children}
+      </body>
+    </html>
+  );
+}

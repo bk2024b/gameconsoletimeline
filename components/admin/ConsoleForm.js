@@ -1,0 +1,384 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import FormField from './FormField';
+import { slugify } from '@/lib/slug';
+
+const COMMON_RESOLUTIONS = ['240p', '480i', '480p', '1080p', '1440p', '4K', '4K (docké)', '8K'];
+const COMMON_MEDIA_FORMATS = ['Cartouche', 'CD-ROM', 'Mini-DVD', 'DVD', 'Blu-ray', 'Blu-ray UHD', 'Digital', 'GD-ROM', 'UMD'];
+
+export default function ConsoleForm({
+  action,
+  brands = [],
+  existingConsoles = [],
+  defaults = {},
+  lockId = false,
+  submitLabel = 'Enregistrer',
+}) {
+  const [selectedBrand, setSelectedBrand] = useState(defaults.brand_id || (brands[0]?.id || ''));
+  const [name, setName] = useState(defaults.name || '');
+  const [customId, setCustomId] = useState(defaults.id || '');
+  const [gamme, setGamme] = useState(defaults.gamme || '');
+  const [maxResolution, setMaxResolution] = useState(defaults.max_resolution || '1080p');
+  const [mediaFormat, setMediaFormat] = useState(defaults.media_format || 'Digital');
+
+  // Gammes existantes pour la marque sélectionnée
+  const availableGammes = useMemo(() => {
+    const set = new Set();
+    existingConsoles
+      .filter((e) => e.brand_id === selectedBrand && e.gamme)
+      .forEach((e) => set.add(e.gamme));
+    return Array.from(set).sort();
+  }, [existingConsoles, selectedBrand]);
+
+  // Aperçu du slug calculé
+  const generatedSlugPreview = useMemo(() => {
+    if (customId) return slugify(customId);
+    if (selectedBrand && name) return slugify(`${selectedBrand}-${name}`);
+    return '';
+  }, [customId, selectedBrand, name]);
+
+  return (
+    <form action={action} encType="multipart/form-data" className="max-w-xl flex flex-col gap-4">
+      {!lockId ? (
+        <div className="flex flex-col gap-1">
+          <FormField
+            label="Identifiant personnalisé (slug, optionnel)"
+            name="id"
+            placeholder="ex. ps5-pro"
+            value={customId}
+            onChange={(e) => setCustomId(e.target.value)}
+          />
+          {generatedSlugPreview && (
+            <span className="text-[11px] text-accent font-mono">
+              → URL finale : /consoles/<b>{generatedSlugPreview}</b>
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="text-dim text-xs">Identifiant (slug)</span>
+          <input
+            value={defaults.id}
+            disabled
+            className="bg-panel border border-line rounded-lg px-3 py-2.5 text-dim font-mono text-xs"
+          />
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="text-dim text-xs">Marque</span>
+          <select
+            name="brand_id"
+            value={selectedBrand}
+            onChange={(e) => setSelectedBrand(e.target.value)}
+            required
+            className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+          >
+            <option value="" disabled>
+              Choisir...
+            </option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="text-dim text-xs">Gamme</span>
+          <input
+            list="gammes-list"
+            name="gamme"
+            placeholder="ex. PlayStation"
+            value={gamme}
+            onChange={(e) => setGamme(e.target.value)}
+            required
+            className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+          />
+          <datalist id="gammes-list">
+            {availableGammes.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+          {availableGammes.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-0.5">
+              <span className="text-[10px] text-dim">Suggestions :</span>
+              {availableGammes.map((g) => (
+                <button
+                  type="button"
+                  key={g}
+                  onClick={() => setGamme(g)}
+                  className="text-[10px] bg-panel px-1.5 py-0.2 rounded border border-line text-dim hover:text-accent"
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <FormField
+        label="Nom du modèle"
+        name="name"
+        placeholder="ex. PlayStation 5 Pro"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+      />
+
+      <div>
+        <label className="block text-xs text-dim mb-1.5">Photo (optionnel)</label>
+        {defaults.image_url && (
+          <div className="mb-2.5 w-24 h-24 rounded-lg bg-panel2 border border-line flex items-center justify-center overflow-hidden">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={defaults.image_url} alt="" className="w-full h-full object-contain p-1" />
+          </div>
+        )}
+        <input
+          type="file"
+          name="image"
+          accept="image/*"
+          className="w-full text-sm text-dim file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-panel2 file:text-white file:text-xs file:cursor-pointer"
+        />
+        <p className="text-xs text-dim mt-1.5">
+          {defaults.image_url
+            ? 'Laisser vide pour conserver la photo actuelle.'
+            : "Sans photo, l'icône générique de la marque est utilisée à la place."}
+        </p>
+      </div>
+
+      <FormField
+        label="Accroche (français)"
+        name="tagline"
+        placeholder="Une phrase courte percutante"
+        defaultValue={defaults.tagline}
+        required
+      />
+      <FormField
+        label="Accroche (anglais)"
+        name="tagline_en"
+        placeholder="A short compelling tagline"
+        defaultValue={defaults.tagline_en}
+        hint="Optionnel — tant qu'elle est vide, la version anglaise du site affiche l'accroche française."
+      />
+
+      <div className="grid grid-cols-3 gap-4">
+        <FormField
+          label="Date de sortie"
+          name="release_date"
+          type="date"
+          defaultValue={defaults.release_date}
+          required
+        />
+        <FormField
+          label="Prix au lancement ($)"
+          name="price"
+          type="number"
+          step="1"
+          placeholder="ex. 499"
+          defaultValue={defaults.price ?? ''}
+        />
+        <FormField
+          label="Génération"
+          name="generation"
+          type="number"
+          step="1"
+          placeholder="ex. 9"
+          defaultValue={defaults.generation ?? ''}
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <FormField label="CPU" name="cpu" placeholder="ex. 3.5 GHz AMD Zen 2 8-cœurs" defaultValue={defaults.cpu || '—'} />
+        <FormField label="GPU" name="gpu" placeholder="ex. AMD RDNA 2 10.28 TFLOPS" defaultValue={defaults.gpu || '—'} />
+      </div>
+
+      <div className="grid grid-cols-3 gap-4">
+        <FormField
+          label="Stockage (Go)"
+          name="storage_gb"
+          type="number"
+          step="1"
+          placeholder="ex. 825"
+          defaultValue={defaults.storage_gb ?? ''}
+        />
+        <FormField
+          label="Poids (g)"
+          name="weight_g"
+          type="number"
+          step="1"
+          placeholder="ex. 4500"
+          defaultValue={defaults.weight_g}
+          required
+        />
+        <FormField
+          label="Unités vendues (M)"
+          name="units_sold_million"
+          type="number"
+          step="0.1"
+          placeholder="ex. 75"
+          defaultValue={defaults.units_sold_million ?? ''}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Résolution max avec presets */}
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="text-dim text-xs">Résolution maximale</span>
+          <input
+            name="max_resolution"
+            value={maxResolution}
+            onChange={(e) => setMaxResolution(e.target.value)}
+            placeholder="ex. 4K"
+            required
+            className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+          />
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {COMMON_RESOLUTIONS.map((r) => (
+              <button
+                type="button"
+                key={r}
+                onClick={() => setMaxResolution(r)}
+                className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                  maxResolution === r ? 'bg-accent/20 border-accent text-accent' : 'bg-panel border-line text-dim hover:text-white'
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <FormField label="Puce (nom marketing)" name="chip" placeholder="ex. Apple A17 Pro ou —" defaultValue={defaults.chip || '—'} />
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {/* Format média avec presets cliquables */}
+        <div className="flex flex-col gap-1.5 text-sm">
+          <span className="text-dim text-xs">Format média</span>
+          <input
+            name="media_format"
+            value={mediaFormat}
+            onChange={(e) => setMediaFormat(e.target.value)}
+            placeholder="ex. Blu-ray"
+            required
+            className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+          />
+          <div className="flex flex-wrap gap-1 mt-0.5">
+            {COMMON_MEDIA_FORMATS.map((f) => (
+              <button
+                type="button"
+                key={f}
+                onClick={() => setMediaFormat(f)}
+                className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                  mediaFormat === f ? 'bg-accent text-ink border-accent font-semibold' : 'bg-panel border-line text-dim hover:text-white'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <FormField label="Service en ligne" name="online_service" placeholder="ex. PSN, Xbox Live, —" defaultValue={defaults.online_service || '—'} />
+      </div>
+
+      <FormField label="Wifi" name="wifi" placeholder="ex. 802.11ax" defaultValue={defaults.wifi || '—'} />
+
+      <FormField
+        label="Lien d'achat / Affiliation (optionnel)"
+        name="buy_url"
+        placeholder="https://www.amazon.fr/dp/... ou boutique officielle"
+        defaultValue={defaults.buy_url || ''}
+        hint="Si renseigné, un bouton 'Acheter / Voir l'offre' sera affiché sur la fiche console et dans le comparateur."
+      />
+
+      <div className="flex gap-6 py-2 flex-wrap border-t border-line/40 mt-1">
+        <label className="flex items-center gap-2 text-sm text-dim cursor-pointer hover:text-white select-none">
+          <input type="checkbox" name="ray_tracing" defaultChecked={defaults.ray_tracing} className="accent-accent cursor-pointer" />
+          Ray tracing
+        </label>
+        <label className="flex items-center gap-2 text-sm text-dim cursor-pointer hover:text-white select-none">
+          <input type="checkbox" name="backward_compat" defaultChecked={defaults.backward_compat} className="accent-accent cursor-pointer" />
+          Rétrocompatible
+        </label>
+        <label className="flex items-center gap-2 text-sm text-dim cursor-pointer hover:text-white select-none">
+          <input type="checkbox" name="marquant" defaultChecked={defaults.marquant} className="accent-accent cursor-pointer" />
+          ★ Modèle marquant
+        </label>
+      </div>
+
+      {/* ── Standard DATA V1 ── tout ce bloc est optionnel : le formulaire reste
+          utilisable sans y toucher, mais le remplir fait monter le quality_score. */}
+      <div className="border-t border-line/40 pt-4 mt-1 flex flex-col gap-4">
+        <span className="text-xs font-semibold text-accent uppercase tracking-wide">Standard DATA V1 (optionnel)</span>
+
+        <div className="grid grid-cols-3 gap-4">
+          <FormField
+            label="Date d'annonce"
+            name="announcement_date"
+            type="date"
+            defaultValue={defaults.announcement_date}
+          />
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className="text-dim text-xs">Statut</span>
+            <select
+              name="status"
+              defaultValue={defaults.status || 'released'}
+              className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+            >
+              <option value="released">released</option>
+              <option value="announced">announced</option>
+              <option value="discontinued">discontinued</option>
+            </select>
+          </div>
+          <FormField label="Dimensions" name="dimensions" placeholder="ex. 390 x 260 x 104 mm" defaultValue={defaults.dimensions} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField label="Source principale" name="source_primary" placeholder="URL ou nom de la source" defaultValue={defaults.source_primary} />
+          <FormField label="Source secondaire" name="source_secondary" placeholder="URL ou nom (optionnel)" defaultValue={defaults.source_secondary} />
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <FormField
+            label="Date de vérification de la source"
+            name="source_checked_at"
+            type="date"
+            defaultValue={defaults.source_checked_at}
+          />
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className="text-dim text-xs">Niveau de confiance</span>
+            <select
+              name="data_confidence"
+              defaultValue={defaults.data_confidence || ''}
+              className="bg-panel2 border border-line rounded-lg px-3 py-2.5 outline-none focus:border-accent text-white"
+            >
+              <option value="">—</option>
+              <option value="high">high</option>
+              <option value="medium">medium</option>
+              <option value="low">low</option>
+            </select>
+          </div>
+        </div>
+
+        <FormField label="Notes / anomalies" name="notes" placeholder="Remarques internes sur cette fiche" defaultValue={defaults.notes} />
+
+        {(defaults.quality_score !== undefined && defaults.quality_score !== null) && (
+          <p className="text-xs text-dim">
+            Score qualité actuel : <b className="text-accent">{defaults.quality_score}/100</b>
+            {defaults.qa_status ? ` — ${defaults.qa_status}` : ''} (recalculé automatiquement à l&apos;enregistrement)
+          </p>
+        )}
+      </div>
+
+      <button type="submit" className="bg-accent text-ink font-semibold rounded-lg px-5 py-2.5 text-sm mt-2 self-start hover:opacity-90">
+        {submitLabel}
+      </button>
+    </form>
+  );
+}

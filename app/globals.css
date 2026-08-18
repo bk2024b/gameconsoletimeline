@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  background: #0b0d12;
+}
+
+body {
+  font-family: var(--font-body), system-ui, sans-serif;
+}
+
+::selection {
+  background: rgba(70, 224, 200, 0.25);
+}
+
+.ProseMirror table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  margin: 1.5rem 0;
+  overflow: hidden;
+}
+
+.ProseMirror td,
+.ProseMirror th {
+  min-width: 1em;
+  border: 1px solid #1f2430;
+  padding: 8px 12px;
+  vertical-align: top;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.ProseMirror th {
+  font-weight: 600;
+  text-align: left;
+  background-color: #141822;
+  color: #fff;
+}
+
+.ProseMirror .selectedCell:after {
+  z-index: 2;
+  position: absolute;
+  content: "";
+  left: 0; right: 0; top: 0; bottom: 0;
+  background: rgba(70, 224, 200, 0.15);
+  pointer-events: none;
+}
+
+/* Styles des tableaux sur la page publique du blog */
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.75rem 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  display: table;
+  overflow-x: auto;
+}
+
+.prose thead {
+  border-bottom: 2px solid #282f3f;
+}
+
+.prose th {
+  background-color: #141822;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: left;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #1f2430;
+}
+
+.prose td {
+  padding: 0.65rem 0.9rem;
+  border: 1px solid #1f2430;
+  color: #a0aec0;
+}
+
+.prose tbody tr:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+/* Fade-in for modals / overlays */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-fadeIn {
+  animation: fadeIn 0.15s ease-out;
+}
+
+/* Hide scrollbar but keep scroll functionality */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
